@@ -166,3 +166,42 @@ The streak increment logic only executes when `days_since_last == 1` **and** `to
 #### My fix and side-effect check
 
 I removed the unnecessary `today.weekday() != 6` condition so that any listening event occurring exactly one calendar day after the previous one increments the streak, regardless of the day of the week. After making the change, I verified that consecutive-day listening still increments correctly, multiple listens on the same day still leave the streak unchanged, and listening after skipping one or more days still resets the streak as intended.
+
+---
+
+### Issue #2: Friends Listening Now shows people from yesterday
+
+#### How I reproduced it
+
+I first identified the feed generation endpoint in `routes/feed.py`, specifically `/feed/<user_id>/listening-now`, which calls `get_friends_listening_now()` in `services/feed_service.py`.
+
+To reproduce the issue, I seeded and inspected a user with multiple friends having recent listening events. One friend had a listening event from approximately 2 hours ago, and another had a listening event from ~10 minutes ago.
+
+When calling the endpoint, both users appeared in the "Listening Now" feed, even though only the more recent activity should qualify as "now."
+
+This confirmed that the feed was including users whose activity occurred well beyond what a typical "now" window would suggest.
+
+#### How I found the root cause
+
+I traced the request flow from the route layer (`feed.py`) into the service layer (`feed_service.py`). The function `get_friends_listening_now()` defines a cutoff timestamp using a constant `RECENT_THRESHOLD`.
+
+Comparing this logic with the seed data in `seed_data.py`, I noticed that "recent" events were explicitly defined as being within the past 30 minutes, while older events starting at 2 hours were labeled as data that should NOT appear in the feed.
+
+This discrepancy indicated that the issue was not in the SQL query itself, but in the definition of what "recent" means in the service.
+
+#### The root cause
+
+The `get_friends_listening_now()` function defines recent activity using a fixed `RECENT_THRESHOLD = timedelta(hours=24)`. This causes any listening event within the past 24 hours to be included in the feed, since the query filters using `ListeningEvent.listened_at >= cutoff`.
+
+However, the intended behavior (as implied by `seed_data.py`) defines "Listening Now" as activity within the past 30 minutes. Because of this mismatch, listening events that are several hours old (e.g., 2 hours ago) incorrectly satisfy the filter condition and appear in the feed.
+
+#### My fix and side-effect check
+
+I updated the `RECENT_THRESHOLD` constant from `timedelta(hours=24)` to `timedelta(minutes=30)` so that the cutoff aligns with the intended definition of "Listening Now."
+
+After the change, only truly recent events (within the last 30 minutes) appear in the feed. I verified that:
+
+- very recent listens still appear correctly,
+- older listens (hours ago) no longer appear,
+- feed ordering by most recent activity remains correct,
+- deduplication of friends is unaffected.
