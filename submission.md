@@ -144,3 +144,25 @@ Several architectural patterns appear consistently throughout the project:
 - **Service layer:** Most business logic lives in the `services/` directory, keeping route handlers short and focused on request validation and response formatting.
 - **SQLAlchemy ORM:** Database interactions are performed through SQLAlchemy models and relationships rather than raw SQL.
 - **Rich relational model:** The application models complex relationships such as friendships, collaborative playlists, listening history, notifications, and song tags using SQLAlchemy relationships and association tables.
+
+---
+
+## Root Cause Analysis
+
+### Issue #1: My listening streak keeps resetting
+
+#### How I reproduced it
+
+I traced the listening workflow from the `/songs/<song_id>/listen` endpoint in `routes/songs.py` to `record_listening_event()` in `streak_service.py`, which is responsible for updating listening streaks. Since the issue description indicated that the bug occurred on Sundays, I examined `tests/test_streaks.py`. The existing test reproduces the scenario by simulating a user listening on Saturday (`2024-06-15`) and again on Sunday (`2024-06-16`). The expected behavior is for the streak to increase from 1 to 2, but the implementation instead resets the streak.
+
+#### How I found the root cause
+
+After identifying `update_listening_streak()` as the function responsible for modifying streaks, I compared its conditional logic against the expected behavior described in the test. The investigation focused on the branch that handles consecutive-day listening events, where I found an additional Sunday-specific condition preventing the streak from incrementing.
+
+#### The root cause
+
+The streak increment logic only executes when `days_since_last == 1` **and** `today.weekday() != 6`. In Python, `datetime.weekday()` returns `6` for Sunday. As a result, when a user listens on Saturday and then again on Sunday—a valid consecutive-day streak—the increment condition evaluates to false, causing execution to fall into the `else` branch, which resets the streak to 1. The extra Sunday check contradicts the documented streak rules, which state that any consecutive calendar day should increment the streak.
+
+#### My fix and side-effect check
+
+I removed the unnecessary `today.weekday() != 6` condition so that any listening event occurring exactly one calendar day after the previous one increments the streak, regardless of the day of the week. After making the change, I verified that consecutive-day listening still increments correctly, multiple listens on the same day still leave the streak unchanged, and listening after skipping one or more days still resets the streak as intended.
