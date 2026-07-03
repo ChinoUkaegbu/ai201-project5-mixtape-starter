@@ -205,3 +205,15 @@ After the change, only truly recent events (within the last 30 minutes) appear i
 - older listens (hours ago) no longer appear,
 - feed ordering by most recent activity remains correct,
 - deduplication of friends is unaffected.
+
+---
+
+### Issue #3: The same song keeps showing up twice in search
+
+#### Investigation outcome
+
+I attempted to reproduce this issue before making any code changes, as required. I first ran the provided test (`test_search_no_duplicates_multi_tag_song`), which passed successfully. I then manually invoked `search_songs("Crown Heights")` in a Flask shell. The search returned exactly one result for **"Crown Heights Anthem"**, even though the song has three associated tags in the database.
+
+I inspected both `seed_data.py` and `search_service.py`. The seed data correctly creates three tag associations for the song, and the search query performs an `outerjoin` against the `song_tags` association table. Although this join produces multiple SQL rows for songs with multiple tags, the query requests only the `Song` ORM entity (`db.session.query(Song)`), so SQLAlchemy's identity map returns a single `Song` object per primary key rather than duplicate objects.
+
+Based on this investigation, I was unable to reproduce the reported issue in the provided starter code. Since the bug could not be reproduced, I did not make any changes to `search_service.py`.
