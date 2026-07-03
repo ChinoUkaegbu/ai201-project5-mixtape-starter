@@ -1,6 +1,8 @@
-# Codebase Map
+# Mixtape Submission Document
 
-## Overview
+## Codebase Map
+
+### Overview
 
 Mixtape is a Flask application organized into distinct layers that separate request handling, business logic, and data persistence. The application uses Flask Blueprints to organize routes by feature, SQLAlchemy as its ORM, and a service layer to encapsulate most application logic.
 
@@ -20,9 +22,9 @@ Database
 JSON Response
 ```
 
-## Main Files
+### Main Files
 
-### app.py
+#### app.py
 
 The application's entry point and Flask application factory.
 
@@ -40,7 +42,7 @@ Responsibilities:
 
 ---
 
-### models.py
+#### models.py
 
 Defines all database models and their relationships.
 
@@ -62,7 +64,7 @@ The application also uses association tables for:
 
 ---
 
-### routes/
+#### routes/
 
 The `routes/` directory exposes the application's HTTP API.
 
@@ -92,7 +94,7 @@ Routes are intentionally lightweight: they validate incoming requests, call the 
 
 ---
 
-### services/
+#### services/
 
 The `services/` directory contains the application's business logic.
 
@@ -119,7 +121,7 @@ The `services/` directory contains the application's business logic.
 
 ---
 
-## Data Flow Example: Adding a Song to a Playlist
+### Data Flow Example: Adding a Song to a Playlist
 
 When a user adds a song to a playlist, the request flows through multiple layers of the application:
 
@@ -133,7 +135,7 @@ When a user adds a song to a playlist, the request flows through multiple layers
 
 This flow demonstrates how the route layer delegates business logic to services while the service layer manages database operations and application behavior.
 
-## Organizational Patterns
+### Organizational Patterns
 
 Several architectural patterns appear consistently throughout the project:
 
