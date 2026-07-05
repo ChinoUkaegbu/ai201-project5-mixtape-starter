@@ -294,8 +294,6 @@ This is caused by using the ORM relationship method (`playlist.songs.append(song
 
 This behavior is separate from the intended Issue #5 and was not modified as part of the assignment scope.
 
----
-
 ## Regression Test
 
 To help prevent future regressions, I added a new test in `tests/test_notifications.py` named `test_rating_creates_notification_for_song_owner`.
@@ -303,3 +301,7 @@ To help prevent future regressions, I added a new test in `tests/test_notificati
 This test creates two users: one who originally shared a song and another who rates it. It then calls `rate_song()` and verifies that the original sharer receives exactly one notification of type `song_rated`.
 
 Before my fix, this test would have failed because `rate_song()` saved the rating but never called `create_notification()`. After adding the notification logic, the test passes and ensures that future changes do not accidentally remove this behavior.
+
+## Commit History
+
+![Commit History](mixtape_commit_history.png)
