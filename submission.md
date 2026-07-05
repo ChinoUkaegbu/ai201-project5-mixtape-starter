@@ -283,3 +283,13 @@ While investigating Issue #5, I observed a separate issue in playlist insertion 
 This is caused by using the ORM relationship method (`playlist.songs.append(song)`) on an association table that contains additional required fields (`position, added_by`). SQLAlchemy only populates foreign key columns in this case and does not automatically provide values for the extra metadata fields, leading to insert failures.
 
 This behavior is separate from the intended Issue #5 and was not modified as part of the assignment scope.
+
+---
+
+## Regression Test
+
+To help prevent future regressions, I added a new test in `tests/test_notifications.py` named `test_rating_creates_notification_for_song_owner`.
+
+This test creates two users: one who originally shared a song and another who rates it. It then calls `rate_song()` and verifies that the original sharer receives exactly one notification of type `song_rated`.
+
+Before my fix, this test would have failed because `rate_song()` saved the rating but never called `create_notification()`. After adding the notification logic, the test passes and ensures that future changes do not accidentally remove this behavior.
