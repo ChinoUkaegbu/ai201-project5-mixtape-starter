@@ -249,3 +249,27 @@ The `rate_song()` function creates or updates a `Rating` record and commits it s
 I added a call to `create_notification()` after the rating is successfully committed, following the same pattern used by `add_to_playlist()`. I also preserved the existing behavior of avoiding self-notifications by only creating a notification when the user rating the song is different from the user who originally shared it.
 
 After making the change, I repeated the original reproduction steps. The song owner now receives a notification when another user rates their shared song, while playlist notifications continue to function as before. I also verified that the rating is still created successfully and that the function continues to return the `Rating` object unchanged.
+
+---
+
+### Issue #5: The last song in a playlist never shows up
+
+#### How I reproduced it
+
+I first encountered this issue while verifying the notification workflow for Issue #4. After adding a song to a playlist, I retrieved the playlist contents to confirm the addition. Although the operation reported success, the final song in the playlist did not appear in the returned results.
+
+To verify that this was an existing bug and not an issue with my manual testing, I then ran the provided playlist tests. Before making any changes, both `test_playlist_returns_all_songs` and `test_playlist_returns_songs_in_order` failed. The first test expected five songs but received only four, while the second test failed because the missing final song caused the playlist order to be incomplete. This confirmed that the bug consistently affected playlist retrieval.
+
+#### How I found the root cause
+
+I traced the playlist retrieval flow to `get_playlist_songs()` in `services/playlist_service.py`. The SQL query correctly retrieves all songs associated with the playlist and orders them by their position.
+
+While reviewing the return statement, I noticed that the function returned `songs[:-1]` instead of the complete `songs` list. This immediately explained why the final song was consistently missing despite being stored correctly in the database.
+
+#### The root cause
+
+The `get_playlist_songs()` function slices the query results using `songs[:-1]` before converting them to dictionaries. In Python, the slice `[:-1]` returns every element except the last one. As a result, the final song in every playlist is discarded before the response is returned, even though it was retrieved correctly from the database.
+
+#### My fix and side-effect check
+
+I removed the unnecessary slice and returned the entire `songs` list instead. After making the change, I repeated the reproduction steps by adding a song to a playlist and retrieving its contents. The final song now appears correctly, while the playlist ordering and retrieval behavior remain unchanged for all other songs.
