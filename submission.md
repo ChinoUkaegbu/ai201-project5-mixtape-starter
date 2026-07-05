@@ -1,5 +1,15 @@
 # Mixtape Submission Document
 
+## AI Usage
+
+I used ChatGPT as a debugging and code navigation assistant throughout this project.
+
+One use was understanding the codebase. I shared the project structure and key files and asked ChatGPT to help trace how requests flowed from the Flask routes through the service layer to the database models. This helped me create my codebase map before starting any bug fixes.
+
+I also used ChatGPT to trace the logic behind specific bugs. For example, while debugging the listening streak issue, I asked it to explain the streak update logic, which helped me identify the incorrect Sunday condition. Later, I compared the playlist notification and song rating workflows with ChatGPT to determine why adding a song to a playlist created a notification but rating a song did not. This helped me identify the missing `create_notification()` call in `rate_song()`.
+
+I verified AI explanations rather than accepting them without testing. For the search service bug, ChatGPT suggested the query could return duplicate songs because of the SQL join, but after running the provided tests and manually testing the search in the Flask shell, I could not reproduce the issue and documented that instead of making an unnecessary change. I also encountered an unrelated ORM error while testing playlists and verified, by comparing the runtime code with the seed data, that it was an out-of-scope issue before documenting it separately.
+
 ## Codebase Map
 
 ### Overview
