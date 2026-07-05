@@ -273,3 +273,13 @@ The `get_playlist_songs()` function slices the query results using `songs[:-1]` 
 #### My fix and side-effect check
 
 I removed the unnecessary slice and returned the entire `songs` list instead. After making the change, I repeated the reproduction steps by adding a song to a playlist and retrieving its contents. The final song now appears correctly, while the playlist ordering and retrieval behavior remain unchanged for all other songs.
+
+---
+
+### Additional observations (out of scope)
+
+While investigating Issue #5, I observed a separate issue in playlist insertion behavior. When testing with existing playlist data, adding a song appeared to succeed because the song was already present in the playlist. However, attempting to add a new song that was not already in the playlist resulted in a `sqlite3.IntegrityError` due to a NOT NULL constraint on the `playlist_entries.position` column.
+
+This is caused by using the ORM relationship method (`playlist.songs.append(song)`) on an association table that contains additional required fields (`position, added_by`). SQLAlchemy only populates foreign key columns in this case and does not automatically provide values for the extra metadata fields, leading to insert failures.
+
+This behavior is separate from the intended Issue #5 and was not modified as part of the assignment scope.
