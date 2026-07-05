@@ -217,3 +217,35 @@ I attempted to reproduce this issue before making any code changes, as required.
 I inspected both `seed_data.py` and `search_service.py`. The seed data correctly creates three tag associations for the song, and the search query performs an `outerjoin` against the `song_tags` association table. Although this join produces multiple SQL rows for songs with multiple tags, the query requests only the `Song` ORM entity (`db.session.query(Song)`), so SQLAlchemy's identity map returns a single `Song` object per primary key rather than duplicate objects.
 
 Based on this investigation, I was unable to reproduce the reported issue in the provided starter code. Since the bug could not be reproduced, I did not make any changes to `search_service.py`.
+
+---
+
+### Issue #4: I got notified when a friend added my song to a playlist but not when they rated it
+
+#### How I reproduced it
+
+I identified a user who had previously shared songs (using the `shared_by` field on the `Song` model) and first checked their notifications using the `/users/<user_id>/notifications` endpoint. Their notification list was initially empty.
+
+Using the ID of one of the user's friends, I added one of the shared songs to a playlist. A new notification immediately appeared for the original song owner, confirming that playlist notifications were working correctly.
+
+Next, using the same friend account, I submitted a rating for that same song through the `/songs/<song_id>/rate` endpoint. The rating was created successfully and returned a successful response, but no new notification appeared for the song owner.
+
+This confirmed that notifications were generated for playlist additions but not for song ratings.
+
+#### How I found the root cause
+
+I traced the request from `routes/songs.py`, where the `/songs/<song_id>/rate` endpoint calls `rate_song()` in `services/notification_service.py`.
+
+I then compared the implementation of `rate_song()` with the existing `add_to_playlist()` function in the same file. The playlist workflow explicitly calls `create_notification()` after successfully adding a song to a playlist, while `rate_song()` saves the rating and commits the transaction but immediately returns the `Rating` object without ever creating a notification.
+
+This comparison made it clear that the notification step was missing entirely from the rating workflow.
+
+#### The root cause
+
+The `rate_song()` function creates or updates a `Rating` record and commits it successfully, but it never calls `create_notification()` afterward. As a result, the song owner's rating is stored correctly, but the user who originally shared the song is never notified when another user rates it. The notification system itself is functioning correctly, as demonstrated by the working playlist notification flow—the rating workflow simply omits the notification creation step.
+
+#### My fix and side-effect check
+
+I added a call to `create_notification()` after the rating is successfully committed, following the same pattern used by `add_to_playlist()`. I also preserved the existing behavior of avoiding self-notifications by only creating a notification when the user rating the song is different from the user who originally shared it.
+
+After making the change, I repeated the original reproduction steps. The song owner now receives a notification when another user rates their shared song, while playlist notifications continue to function as before. I also verified that the rating is still created successfully and that the function continues to return the `Rating` object unchanged.
